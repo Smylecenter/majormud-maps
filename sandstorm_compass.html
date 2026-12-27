@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Scorched Desert — Sandstorm Compass (MajorMUD v1.18p)</title>
+<style>
+  :root {
+    --bg: #1E1B18;
+    --panel: #2B2621;
+    --input: #3A332C;
+    --gold: #C5A572;
+    --gold-dark: #8C6D3F;
+    --cream: #F0E6D2;
+    --muted: #B8AD9E;
+    --crimson: #DC2626;
+    --emerald: #16A34A;
+    --amber: #D97706;
+    --border: #443D36;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px 20px 28px;
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'Segoe UI', Calibri, sans-serif;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    border-bottom: 2px solid var(--gold);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .title {
+    font-family: Georgia, serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+    margin: 0;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 2px;
+  }
+  .btn {
+    background: var(--gold-dark);
+    color: var(--cream);
+    border: 1px solid var(--gold);
+    padding: 7px 14px;
+    font-weight: 700;
+    font-size: 12px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #A3824D; }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(120px, 1fr)) 1.1fr 0.7fr 1.1fr;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--gold);
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 1100px) {
+    .controls { grid-template-columns: repeat(3, 1fr); }
+  }
+  .field label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .field select, .stat-box {
+    width: 100%;
+    height: 32px;
+    background: var(--input);
+    color: var(--cream);
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    padding: 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .stat-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #231F1B;
+  }
+  .stat-lock { color: #4ADE80; border-color: var(--emerald); }
+  .stat-multi { color: #FBBF24; border-color: var(--amber); }
+  .stat-none { color: #F87171; border-color: var(--crimson); }
+
+  .results-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow-x: auto;
+    margin-bottom: 14px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th {
+    background: var(--gold);
+    color: var(--bg);
+    padding: 6px 8px;
+    font-weight: 700;
+    text-align: center;
+  }
+  td {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+  td.left { text-align: left; }
+  tr.row-click { cursor: pointer; }
+  tr.row-click:hover { background: #38312A; }
+
+  .maps-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 950px) {
+    .maps-grid { grid-template-columns: 1fr; }
+  }
+  .map-card {
+    background: var(--panel);
+    border: 1px solid var(--gold);
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .map-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .map-title {
+    font-family: Georgia, serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .map-hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .map-stage {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #141210;
+    cursor: zoom-in;
+  }
+  .map-stage.zoomed { cursor: zoom-out; }
+  .map-inner {
+    position: relative;
+    width: 100%;
+    transform-origin: center center;
+    transition: transform 0.25s ease;
+  }
+  .map-inner img {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+  }
+  .map-inner svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  @keyframes pulseRing {
+    0%   { stroke-opacity: 0.95; stroke-width: 2.5; }
+    50%  { stroke-opacity: 0.45; stroke-width: 4.5; }
+    100% { stroke-opacity: 0.95; stroke-width: 2.5; }
+  }
+  .ping-outer {
+    fill: none;
+    stroke: #C5A572;
+    stroke-width: 2.5;
+    animation: pulseRing 1.6s ease-in-out infinite;
+  }
+  .ping-inner {
+    fill: none;
+    stroke: #DC2626;
+    stroke-width: 4.2;
+  }
+  .ping-label {
+    font-family: 'Segoe UI', Calibri, sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    fill: #DC2626;
+    stroke: #F4EDE2;
+    stroke-width: 4px;
+    paint-order: stroke;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1 class="title">SCORCHED DESERT — SANDSTORM COMPASS</h1>
+    <div class="subtitle">MajorMUD v1.18p • Exact 76-Signature Cross-Reference (MI-89 / MI-90) • Pixel-Locked SVG Reticle • © Cartographer's Codex by Slug</div>
+  </div>
+  <button class="btn" onclick="resetFilters()">↺ Reset Filters</button>
+</div>
+
+<div class="controls">
+  <div class="field">
+    <label for="f-exits">Room Exits (18)</label>
+    <select id="f-exits"></select>
+  </div>
+  <div class="field">
+    <label for="f-obelisk">Obelisk in Room?</label>
+    <select id="f-obelisk">
+      <option value="All">All</option>
+      <option value="Yes">Yes</option>
+      <option value="No">No</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-l1">Look 1</label>
+    <select id="f-l1"></select>
+  </div>
+  <div class="field">
+    <label for="f-l2">Look 2</label>
+    <select id="f-l2"></select>
+  </div>
+  <div class="field">
+    <label for="f-l3">Look 3</label>
+    <select id="f-l3"></select>
+  </div>
+  <div class="field">
+    <label for="f-l4">Look 4</label>
+    <select id="f-l4"></select>
+  </div>
+  <div class="field">
+    <label>Decoder Status</label>
+    <div id="stat-status" class="stat-box">—</div>
+  </div>
+  <div class="field">
+    <label>Matches</label>
+    <div id="stat-count" class="stat-box">0</div>
+  </div>
+  <div class="field">
+    <label>Primary Pin</label>
+    <div id="stat-pin" class="stat-box">—</div>
+  </div>
+</div>
+
+<div class="results-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Map_ID</th><th>Coord</th><th>Col_X</th><th>Row_Y</th><th>Room_Exits</th><th>Obelisk</th>
+        <th>Look_1</th><th>Look_2</th><th>Look_3</th><th>Look_4</th><th>Match_Type</th><th>Handbook_Notes</th>
+      </tr>
+    </thead>
+    <tbody id="results-body"></tbody>
+  </table>
+</div>
+
+<div class="maps-grid">
+  <div class="map-card">
+    <div class="map-header">
+      <span class="map-title">SCORCHED DESERT I (87 SDes1 — 51×65 Grid)</span>
+      <span class="map-hint">Click map to toggle 2.2× zoom on pin</span>
+    </div>
+    <div class="map-stage" id="stage-87" onclick="toggleZoom(87)">
+      <div class="map-inner" id="inner-87">
+        <img id="img-87"
+             src="https://raw.githubusercontent.com/Smylecenter/majormud-maps/main/ScorchedDesert_SDes1_2D.jpeg"
+             onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='ScorchedDesert_SDes1_2D.jpeg';}else if(this.dataset.fb==1){this.dataset.fb=2;this.src='ScorchedDesert_SDes1_2D.jpg';}"
+             alt="Scorched Desert I (SDes1)" />
+        <svg id="svg-87" viewBox="0 0 1000 1328.15" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="map-card">
+    <div class="map-header">
+      <span class="map-title">SCORCHED DESERT II (88 SDes2 — 49×62 Grid)</span>
+      <span class="map-hint">Click map to toggle 2.2× zoom on pin</span>
+    </div>
+    <div class="map-stage" id="stage-88" onclick="toggleZoom(88)">
+      <div class="map-inner" id="inner-88">
+        <img id="img-88"
+             src="https://raw.githubusercontent.com/Smylecenter/majormud-maps/main/ScorchedDesert_SDes2_2D.jpeg"
+             onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='ScorchedDesert_SDes2_2D.jpeg';}else if(this.dataset.fb==1){this.dataset.fb=2;this.src='ScorchedDesert_SDes2_2D.jpg';}"
+             alt="Scorched Desert II (SDes2)" />
+        <svg id="svg-88" viewBox="0 0 1000 1320.00" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB = [{"sig_id": 1, "room_exits": "NE/NW/SE/SW", "obelisk": "No", "look1": "NE-SW", "look2": "NW-W/SE", "look3": "SE-NW/SE", "look4": "SW-W/NE", "map_num": 88, "map_id": "88 SDes2", "coord": "HH10", "col_x": 34, "row_y": 10, "match_type": "Single", "note": ""}, {"sig_id": 2, "room_exits": "NE/NW/SE/SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SE-E/NW/SE", "look4": "SW-NE/SW", "map_num": 88, "map_id": "88 SDes2", "coord": "Q35", "col_x": 17, "row_y": 35, "match_type": "Single", "note": "Handbook prints SE-ENW/SE"}, {"sig_id": 3, "room_exits": "N-S-E", "obelisk": "No", "look1": "N-S/NW", "look2": "S-N/SW", "look3": "E-E/W", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "DD19", "col_x": 30, "row_y": 19, "match_type": "Single", "note": ""}, {"sig_id": 4, "room_exits": "N-S-W", "obelisk": "No", "look1": "N-S/NE", "look2": "S-N/SE", "look3": "W-E/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "K41", "col_x": 11, "row_y": 41, "match_type": "Single", "note": ""}, {"sig_id": 5, "room_exits": "N-E-SW", "obelisk": "No", "look1": "N-S/NE/NW", "look2": "E-N/E/SW", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "D63", "col_x": 4, "row_y": 63, "match_type": "Single", "note": ""}, {"sig_id": 6, "room_exits": "N-E-SW", "obelisk": "No", "look1": "N-S/NW/SE", "look2": "E-W/NW/SE", "look3": "SW-NW/NE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "TT47", "col_x": 46, "row_y": 47, "match_type": "Single", "note": ""}, {"sig_id": 7, "room_exits": "N-E-SW", "obelisk": "No", "look1": "N-S/NW", "look2": "E-W/NE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "CC28", "col_x": 29, "row_y": 28, "match_type": "Single", "note": "Map audit note: Handbook CC28 maps to LL28"}, {"sig_id": 8, "room_exits": "N-NE-SW", "obelisk": "No", "look1": "N-S/NW", "look2": "NE-NE/SE/SW", "look3": "SW-W/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "NN27", "col_x": 40, "row_y": 27, "match_type": "Single", "note": ""}, {"sig_id": 9, "room_exits": "N-SE-SW", "obelisk": "Yes", "look1": "(Obelisk in room)", "look2": "", "look3": "", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "R16", "col_x": 18, "row_y": 16, "match_type": "Single", "note": "Orange Obelisk room"}, {"sig_id": 10, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-N/S", "look2": "SE-E/NW", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "DD26", "col_x": 30, "row_y": 26, "match_type": "Single", "note": ""}, {"sig_id": 11, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-S/NE/NW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "E15", "col_x": 5, "row_y": 15, "match_type": "Single", "note": "Map audit note: Handbook prints E15 (E17 on map)"}, {"sig_id": 12, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-S/NE", "look2": "SE-NW/SE", "look3": "SW-S/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "JJ25", "col_x": 36, "row_y": 25, "match_type": "Single", "note": ""}, {"sig_id": 13, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-S/NE", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "KK37", "col_x": 37, "row_y": 37, "match_type": "Single", "note": ""}, {"sig_id": 14, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-S/NW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "AA49", "col_x": 27, "row_y": 49, "match_type": "Multi", "note": ""}, {"sig_id": 14, "room_exits": "N-SE-SW", "obelisk": "No", "look1": "N-S/NW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "SS31", "col_x": 45, "row_y": 31, "match_type": "Multi", "note": ""}, {"sig_id": 15, "room_exits": "S-NE-NW", "obelisk": "No", "look1": "S-N/E/SW", "look2": "NE-NE/SW", "look3": "NW-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "D61", "col_x": 4, "row_y": 61, "match_type": "Single", "note": ""}, {"sig_id": 16, "room_exits": "S-NE-NW", "obelisk": "No", "look1": "S-N/S", "look2": "NE-NE/SW", "look3": "NW-SE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "G20", "col_x": 7, "row_y": 20, "match_type": "Single", "note": ""}, {"sig_id": 17, "room_exits": "S-NE-NW", "obelisk": "No", "look1": "S-N/SE", "look2": "NE-NE/SW", "look3": "NW-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "J26", "col_x": 10, "row_y": 26, "match_type": "Single", "note": ""}, {"sig_id": 18, "room_exits": "S-NE-NW", "obelisk": "No", "look1": "S-N/SE", "look2": "NE-NE/SW", "look3": "NW-SE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "X3", "col_x": 24, "row_y": 3, "match_type": "Single", "note": ""}, {"sig_id": 19, "room_exits": "S-NE-NW", "obelisk": "No", "look1": "S-N/SW", "look2": "NE-E/NE/SW", "look3": "NW-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "DD26", "col_x": 30, "row_y": 26, "match_type": "Single", "note": ""}, {"sig_id": 20, "room_exits": "S-NW-SE", "obelisk": "No", "look1": "S-N/E/SW", "look2": "NW-NW/SE", "look3": "SE-W/NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "TT46", "col_x": 46, "row_y": 46, "match_type": "Single", "note": ""}, {"sig_id": 21, "room_exits": "E-NE-SE", "obelisk": "No", "look1": "E-E/W/NW/SW", "look2": "NE-NE/SW", "look3": "SE-NW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "J11", "col_x": 10, "row_y": 11, "match_type": "Single", "note": ""}, {"sig_id": 22, "room_exits": "E-NE-SW", "obelisk": "No", "look1": "E-W/SE", "look2": "NE-NW/SW", "look3": "SW-S/NE/NW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "EE25", "col_x": 31, "row_y": 25, "match_type": "Single", "note": ""}, {"sig_id": 23, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE/SE", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "N39", "col_x": 14, "row_y": 39, "match_type": "Single", "note": ""}, {"sig_id": 24, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE/SE", "look2": "NW-SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "RR22", "col_x": 44, "row_y": 22, "match_type": "Single", "note": ""}, {"sig_id": 25, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-E/W", "look2": "NW-SE", "look3": "SW-W/NE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "QQ62", "col_x": 43, "row_y": 62, "match_type": "Single", "note": ""}, {"sig_id": 26, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-E/W", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "J46", "col_x": 10, "row_y": 46, "match_type": "Single", "note": ""}, {"sig_id": 27, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-E/W", "look2": "NW-NE/NW/SE", "look3": "SW-NE/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "MM9", "col_x": 39, "row_y": 9, "match_type": "Single", "note": ""}, {"sig_id": 28, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE", "look2": "NW-W/SE", "look3": "SW-S/NE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "JJ13", "col_x": 36, "row_y": 13, "match_type": "Single", "note": ""}, {"sig_id": 29, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE", "look2": "NW-W/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "O18", "col_x": 15, "row_y": 18, "match_type": "Single", "note": "Handbook prints 018"}, {"sig_id": 30, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "MM21", "col_x": 39, "row_y": 21, "match_type": "Multi", "note": ""}, {"sig_id": 30, "room_exits": "E-NW-SW", "obelisk": "No", "look1": "E-W/NE", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "E25", "col_x": 5, "row_y": 25, "match_type": "Multi", "note": ""}, {"sig_id": 31, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-Neko Village", "look2": "", "look3": "", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "H33", "col_x": 8, "row_y": 33, "match_type": "Single", "note": "Instant match: West to Neko Village"}, {"sig_id": 32, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/W", "look2": "NE-E/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "LL22", "col_x": 38, "row_y": 22, "match_type": "Single", "note": ""}, {"sig_id": 33, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/W", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "OO9", "col_x": 41, "row_y": 9, "match_type": "Single", "note": ""}, {"sig_id": 34, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/NW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "FF27", "col_x": 32, "row_y": 27, "match_type": "Single", "note": ""}, {"sig_id": 35, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-E/SW", "look3": "SE-NW/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "DD10", "col_x": 30, "row_y": 10, "match_type": "Single", "note": ""}, {"sig_id": 36, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "H24", "col_x": 8, "row_y": 24, "match_type": "Multi", "note": ""}, {"sig_id": 36, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "M39", "col_x": 13, "row_y": 39, "match_type": "Multi", "note": ""}, {"sig_id": 36, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "W34", "col_x": 23, "row_y": 34, "match_type": "Multi", "note": ""}, {"sig_id": 37, "room_exits": "W-NE-SW", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NW/SW", "look3": "SE-S/NW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "JJ5", "col_x": 36, "row_y": 5, "match_type": "Single", "note": "Map audit note: Handbook prints W-NE-SW (JJ5 is W-NE-SE)"}, {"sig_id": 38, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/NW/SW", "look2": "NE-N/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "SS22", "col_x": 45, "row_y": 22, "match_type": "Single", "note": ""}, {"sig_id": 39, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/NW", "look2": "NE-NE/SW", "look3": "SE-E/NW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "E31", "col_x": 5, "row_y": 31, "match_type": "Single", "note": ""}, {"sig_id": 40, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/NW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "NN43", "col_x": 40, "row_y": 43, "match_type": "Single", "note": ""}, {"sig_id": 41, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NE/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "W11", "col_x": 23, "row_y": 11, "match_type": "Single", "note": ""}, {"sig_id": 42, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-N/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "W56", "col_x": 23, "row_y": 56, "match_type": "Single", "note": ""}, {"sig_id": 43, "room_exits": "W-NE-SE", "obelisk": "No", "look1": "W-NW/SW", "look2": "NE-NW/SW", "look3": "SE-NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "O39", "col_x": 15, "row_y": 39, "match_type": "Single", "note": "Handbook prints 039"}, {"sig_id": 44, "room_exits": "W-NW-SE", "obelisk": "No", "look1": "W-N/E/SW", "look2": "NW-NW/SE", "look3": "SE-W/NW/SE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "UU47", "col_x": 47, "row_y": 47, "match_type": "Single", "note": ""}, {"sig_id": 45, "room_exits": "W-NW-SE", "obelisk": "No", "look1": "W-E/SW", "look2": "NE-NE/SW", "look3": "SE-E/NW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "CC61", "col_x": 29, "row_y": 61, "match_type": "Single", "note": ""}, {"sig_id": 46, "room_exits": "NE-NW-SE", "obelisk": "Yes", "look1": "(Obelisk in room)", "look2": "", "look3": "", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "W23", "col_x": 23, "row_y": 23, "match_type": "Single", "note": "Orange Obelisk room"}, {"sig_id": 47, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-N/SW", "look2": "NW-NW/SE", "look3": "SE-S/NW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "CC17", "col_x": 29, "row_y": 17, "match_type": "Single", "note": ""}, {"sig_id": 48, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-N/SW", "look3": "SE-E/NW/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "LL8", "col_x": 38, "row_y": 8, "match_type": "Single", "note": ""}, {"sig_id": 49, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SE-NW/SE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "PP53", "col_x": 42, "row_y": 53, "match_type": "Single", "note": ""}, {"sig_id": 50, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SE-NW/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "HH14", "col_x": 34, "row_y": 14, "match_type": "Single", "note": ""}, {"sig_id": 51, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SE-S/NW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "GG44", "col_x": 33, "row_y": 44, "match_type": "Single", "note": ""}, {"sig_id": 52, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SE-NW/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "CC51", "col_x": 29, "row_y": 51, "match_type": "Multi", "note": ""}, {"sig_id": 52, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SE-NW/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "II31", "col_x": 35, "row_y": 31, "match_type": "Multi", "note": ""}, {"sig_id": 52, "room_exits": "NE-NW-SE", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SE-NW/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "BB33", "col_x": 28, "row_y": 33, "match_type": "Multi", "note": ""}, {"sig_id": 53, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-N/SW", "look2": "NW-NW/SE", "look3": "SW-W/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "H16", "col_x": 8, "row_y": 16, "match_type": "Single", "note": ""}, {"sig_id": 54, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-E/SW", "look2": "NW-N/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "UU59", "col_x": 47, "row_y": 59, "match_type": "Single", "note": ""}, {"sig_id": 55, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-E/SW", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "N9", "col_x": 14, "row_y": 9, "match_type": "Single", "note": ""}, {"sig_id": 56, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-N/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "AA18", "col_x": 27, "row_y": 18, "match_type": "Single", "note": "Map audit note: Handbook prints AA18 (AA19 on map)"}, {"sig_id": 57, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SW-NE/SE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "J4", "col_x": 10, "row_y": 4, "match_type": "Single", "note": ""}, {"sig_id": 58, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SW-S/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "KK23", "col_x": 37, "row_y": 23, "match_type": "Single", "note": ""}, {"sig_id": 59, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "U5", "col_x": 21, "row_y": 5, "match_type": "Multi", "note": ""}, {"sig_id": 59, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "NN57", "col_x": 40, "row_y": 57, "match_type": "Multi", "note": ""}, {"sig_id": 59, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-W/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "U18", "col_x": 21, "row_y": 18, "match_type": "Multi", "note": ""}, {"sig_id": 60, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "RR46", "col_x": 44, "row_y": 46, "match_type": "Single", "note": ""}, {"sig_id": 61, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "AA12", "col_x": 27, "row_y": 12, "match_type": "Multi", "note": ""}, {"sig_id": 61, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "S43", "col_x": 19, "row_y": 43, "match_type": "Multi", "note": ""}, {"sig_id": 62, "room_exits": "NE-NW-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "NW-SE/SW", "look3": "SW-W/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "E20", "col_x": 5, "row_y": 20, "match_type": "Single", "note": ""}, {"sig_id": 63, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-N/SW", "look2": "SE-NW", "look3": "SW-NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "R61", "col_x": 18, "row_y": 61, "match_type": "Single", "note": ""}, {"sig_id": 64, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-N/SW", "look2": "SE-NW/SE", "look3": "SW-N/NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "OO26", "col_x": 41, "row_y": 26, "match_type": "Single", "note": ""}, {"sig_id": 65, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-SW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "W16", "col_x": 23, "row_y": 16, "match_type": "Single", "note": ""}, {"sig_id": 66, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-E/NW", "look3": "SW-S/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "J13", "col_x": 10, "row_y": 13, "match_type": "Single", "note": ""}, {"sig_id": 67, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-E/NW", "look3": "SW-W/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "X30", "col_x": 24, "row_y": 30, "match_type": "Single", "note": ""}, {"sig_id": 68, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-E/NW", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "DD16", "col_x": 30, "row_y": 16, "match_type": "Single", "note": ""}, {"sig_id": 69, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-NW/SE", "look3": "SW-W/NE", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "W42", "col_x": 23, "row_y": 42, "match_type": "Single", "note": ""}, {"sig_id": 70, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "O6", "col_x": 15, "row_y": 6, "match_type": "Multi", "note": "Handbook prints 87 106 (O6 on map)"}, {"sig_id": 70, "room_exits": "NE-SE-SW", "obelisk": "No", "look1": "NE-NE/SW", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "BB28", "col_x": 28, "row_y": 28, "match_type": "Multi", "note": "Handbook prints 87 106 (O6 on map)"}, {"sig_id": 71, "room_exits": "NW-SE-SW", "obelisk": "Yes", "look1": "(Obelisk in room)", "look2": "", "look3": "", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "P46", "col_x": 16, "row_y": 46, "match_type": "Single", "note": "Orange Obelisk room; Handbook NE exit listed as NW"}, {"sig_id": 72, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NE/NW/SE", "look2": "SE-E/NW", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "QQ54", "col_x": 43, "row_y": 54, "match_type": "Single", "note": ""}, {"sig_id": 73, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-W/SE", "look2": "SE-NW/SE", "look3": "SW-S/NE", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "GG18", "col_x": 33, "row_y": 18, "match_type": "Single", "note": ""}, {"sig_id": 74, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NE/SE", "look2": "SE-NW", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "OO37", "col_x": 41, "row_y": 37, "match_type": "Single", "note": ""}, {"sig_id": 75, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NW/SE", "look2": "SE-E/NW", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "AA27", "col_x": 27, "row_y": 27, "match_type": "Single", "note": ""}, {"sig_id": 76, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NW/SE", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 87, "map_id": "87 SDes1", "coord": "T20", "col_x": 20, "row_y": 20, "match_type": "Multi", "note": ""}, {"sig_id": 76, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NW/SE", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "OO13", "col_x": 41, "row_y": 13, "match_type": "Multi", "note": ""}, {"sig_id": 76, "room_exits": "NW-SE-SW", "obelisk": "No", "look1": "NW-NW/SE", "look2": "SE-NW/SE", "look3": "SW-NE/SW", "look4": "", "map_num": 88, "map_id": "88 SDes2", "coord": "DD44", "col_x": 30, "row_y": 44, "match_type": "Multi", "note": ""}];
+
+// Exact landmark-calibrated pixel geometry (sub-pixel verified against W23, P46, E11 on SDes1 and R16, Q26, B22, L59 on SDes2)
+const CAL = {
+  87: { vw: 1000, vh: 1328.15, x0: 0.032326, dx: 0.018723, y0: 0.044010, dy: 0.014133 },
+  88: { vw: 1000, vh: 1320.00, x0: 0.034226, dx: 0.019449, y0: 0.047107, dy: 0.014722 }
+};
+
+const elExits = document.getElementById('f-exits');
+const elObel  = document.getElementById('f-obelisk');
+const elL1    = document.getElementById('f-l1');
+const elL2    = document.getElementById('f-l2');
+const elL3    = document.getElementById('f-l3');
+const elL4    = document.getElementById('f-l4');
+
+const zoomState = { 87: false, 88: false };
+let lastMatches = [];
+
+function fillSelect(el, items, keepVal, allLabel) {
+  const cur = keepVal ? el.value : '';
+  el.innerHTML = '';
+  const opt0 = document.createElement('option');
+  opt0.value = '';
+  opt0.textContent = allLabel;
+  el.appendChild(opt0);
+  items.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = v;
+    el.appendChild(o);
+  });
+  if (keepVal && items.includes(cur)) el.value = cur;
+  else el.value = '';
+}
+
+function uniqueSorted(arr, key) {
+  return [...new Set(arr.map(r => r[key]).filter(Boolean))].sort();
+}
+
+function init() {
+  const exits = [...new Set(DB.map(r => r.room_exits))];
+  fillSelect(elExits, exits, false, 'All');
+  elExits.value = 'N-SE-SW';
+  elObel.value = 'Yes';
+  update(true);
+}
+
+function filterSubset(maxStage) {
+  return DB.filter(r => {
+    if (elExits.value && r.room_exits !== elExits.value) return false;
+    if (elObel.value !== 'All' && r.obelisk !== elObel.value) return false;
+    if (maxStage >= 1 && elL1.value && r.look1 !== elL1.value) return false;
+    if (maxStage >= 2 && elL2.value && r.look2 !== elL2.value) return false;
+    if (maxStage >= 3 && elL3.value && r.look3 !== elL3.value) return false;
+    if (maxStage >= 4 && elL4.value && r.look4 !== elL4.value) return false;
+    return true;
+  });
+}
+
+function update(keepLook) {
+  fillSelect(elL1, uniqueSorted(filterSubset(0), 'look1'), keepLook, '— Any —');
+  fillSelect(elL2, uniqueSorted(filterSubset(1), 'look2'), keepLook, '— Any —');
+  fillSelect(elL3, uniqueSorted(filterSubset(2), 'look3'), keepLook, '— Any —');
+  fillSelect(elL4, uniqueSorted(filterSubset(3), 'look4'), keepLook, '— Any —');
+
+  const matches = filterSubset(4);
+  lastMatches = matches;
+
+  const statStatus = document.getElementById('stat-status');
+  const statCount  = document.getElementById('stat-count');
+  const statPin    = document.getElementById('stat-pin');
+
+  statCount.textContent = matches.length;
+  statStatus.className = 'stat-box';
+  if (matches.length === 0) {
+    statStatus.textContent = 'NO MATCH';
+    statStatus.classList.add('stat-none');
+    statPin.textContent = '—';
+  } else if (matches.length === 1) {
+    statStatus.textContent = 'EXACT LOCK';
+    statStatus.classList.add('stat-lock');
+    statPin.textContent = `${matches[0].map_id} ${matches[0].coord}`;
+  } else {
+    statStatus.textContent = `MULTI-MATCH (${matches.length})`;
+    statStatus.classList.add('stat-multi');
+    statPin.textContent = `${matches[0].map_id} ${matches[0].coord} (+more)`;
+  }
+
+  const tbody = document.getElementById('results-body');
+  tbody.innerHTML = '';
+  matches.slice(0, 12).forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = 'row-click';
+    tr.onclick = () => focusPin(r.map_num, r.col_x, r.row_y);
+    tr.innerHTML = `
+      <td>${r.map_id}</td><td><strong>${r.coord}</strong></td><td>${r.col_x}</td><td>${r.row_y}</td>
+      <td>${r.room_exits}</td><td>${r.obelisk}</td>
+      <td class="left">${r.look1}</td><td class="left">${r.look2}</td><td class="left">${r.look3}</td><td class="left">${r.look4}</td>
+      <td>${r.match_type}</td><td class="left">${r.note}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  renderPins(87, matches.filter(r => r.map_num === 87));
+  renderPins(88, matches.filter(r => r.map_num === 88));
+}
+
+function renderPins(mapNum, pins) {
+  const svg = document.getElementById(`svg-${mapNum}`);
+  const c = CAL[mapNum];
+  svg.innerHTML = '';
+  pins.forEach(p => {
+    const cx = (c.x0 + (p.col_x - 1) * c.dx) * c.vw;
+    const cy = (c.y0 + (p.row_y - 1) * c.dy) * c.vh;
+    svg.innerHTML += `
+      <circle class="ping-outer" cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="21" />
+      <circle class="ping-inner" cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="13" />
+      <text class="ping-label" x="${(cx + 22).toFixed(2)}" y="${(cy + 6).toFixed(2)}">${p.coord}</text>
+    `;
+  });
+}
+
+function applyZoom(mapNum, fracX, fracY) {
+  const inner = document.getElementById(`inner-${mapNum}`);
+  const stage = document.getElementById(`stage-${mapNum}`);
+  if (zoomState[mapNum]) {
+    inner.style.transformOrigin = `${(fracX * 100).toFixed(2)}% ${(fracY * 100).toFixed(2)}%`;
+    inner.style.transform = 'scale(2.2)';
+    stage.classList.add('zoomed');
+  } else {
+    inner.style.transform = 'scale(1)';
+    stage.classList.remove('zoomed');
+  }
+}
+
+function toggleZoom(mapNum) {
+  zoomState[mapNum] = !zoomState[mapNum];
+  const pins = lastMatches.filter(r => r.map_num === mapNum);
+  const c = CAL[mapNum];
+  const fx = pins.length ? (c.x0 + (pins[0].col_x - 1) * c.dx) : 0.5;
+  const fy = pins.length ? (c.y0 + (pins[0].row_y - 1) * c.dy) : 0.5;
+  applyZoom(mapNum, fx, fy);
+}
+
+function focusPin(mapNum, colX, rowY) {
+  zoomState[mapNum] = true;
+  const c = CAL[mapNum];
+  applyZoom(mapNum, c.x0 + (colX - 1) * c.dx, c.y0 + (rowY - 1) * c.dy);
+}
+
+function resetFilters() {
+  elExits.value = '';
+  elObel.value = 'All';
+  elL1.value = ''; elL2.value = ''; elL3.value = ''; elL4.value = '';
+  zoomState[87] = false; zoomState[88] = false;
+  applyZoom(87, 0.5, 0.5); applyZoom(88, 0.5, 0.5);
+  update(false);
+}
+
+[elExits, elObel, elL1, elL2, elL3, elL4].forEach(el => el.addEventListener('change', () => update(true)));
+init();
+</script>
+</body>
+</html>
